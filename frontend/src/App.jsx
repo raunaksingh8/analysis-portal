@@ -12,7 +12,13 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
+  LogOut,
 } from 'lucide-react';
+import {
+  getSessionAuthenticated,
+  setSessionAuthenticated,
+} from './utils/auth.js';
+import { LoginScreen } from './components/LoginScreen.jsx';
 import {
   createBlankFormState,
   createSampleFormState,
@@ -30,6 +36,7 @@ import { StepBmcEntry } from './components/StepBmcEntry.jsx';
 import { StepUnionEntry } from './components/StepUnionEntry.jsx';
 import { StepActionPoints } from './components/StepActionPoints.jsx';
 import { StepReportPreview } from './components/StepReportPreview.jsx';
+import { Footer } from './components/Footer.jsx';
 
 const TABS = [
   { id: 'config', num: 1, label: 'Report Configuration', icon: Settings },
@@ -41,6 +48,7 @@ const TABS = [
 ];
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => getSessionAuthenticated());
   const [formData, setFormData] = useState(() => createSampleFormState());
   const [activeTab, setActiveTab] = useState(() => {
     const param = new URLSearchParams(window.location.search).get('tab');
@@ -269,8 +277,22 @@ export default function App() {
     else setActiveTab('bmc');
   };
 
+  const handleLoginSuccess = useCallback(() => {
+    setSessionAuthenticated(true);
+    setIsAuthenticated(true);
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    setSessionAuthenticated(false);
+    setIsAuthenticated(false);
+  }, []);
+
+  if (!isAuthenticated) {
+    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+  }
+
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900">
       {/* Top Portal Header */}
       <header className="no-print border-b border-[#10253a] bg-[#17324D] text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -321,6 +343,15 @@ export default function App() {
               <Eye className="h-3.5 w-3.5" />
               <span>Preview Report</span>
             </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300/35 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/30 transition-colors"
+              title="Sign out of the portal"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Logout</span>
+            </button>
           </div>
         </div>
 
@@ -370,7 +401,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {/* Status Banner */}
         <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
@@ -470,6 +501,8 @@ export default function App() {
           />
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }
