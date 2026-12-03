@@ -189,6 +189,12 @@ export function calculateUnionsAnalysis(unions = [], unit = 'L') {
         isQuality: true,
         beneficialDirection: 'higher',
       });
+      const farmers = calculateMetricComparison({
+        previousRaw: u.prevFarmers,
+        currentRaw: u.currFarmers,
+        isQuality: false,
+        beneficialDirection: 'higher',
+      });
 
       return {
         id: u.id || `union-${idx}`,
@@ -204,6 +210,7 @@ export function calculateUnionsAnalysis(unions = [], unit = 'L') {
         movementStatus: proc.movementStatus,
         isMissing: proc.isMissing,
         isZeroPrev: proc.isZeroPrev,
+        farmers,
         fat,
         snf,
         group: 'Incomplete',

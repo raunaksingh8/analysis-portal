@@ -297,7 +297,22 @@ function ActionPointsTable({ actionPoints, density }) {
   );
 }
 
+function formatUnionFarmerChange(farmers) {
+  if (!farmers || farmers.isMissing) return '—';
+  const absFormatted = formatIndianNumber(Math.abs(farmers.absChange), 0);
+  if (farmers.absChange === 0) {
+    return `${absFormatted} (0.00%)`;
+  }
+  return `${absFormatted} (${farmers.pctLabel})`;
+}
+
 function UnionMovementTable({ unionsRanked, unit, density }) {
+  const isDat = unit === 'L';
+  const thStyle = {
+    padding: density.cellPad,
+    fontWeight: 700,
+    borderLeft: '1px solid #25496d',
+  };
   return (
     <table
       style={{
@@ -308,32 +323,70 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
       }}
     >
       <thead>
-        <tr style={{ backgroundColor: '#17324D', color: '#FFFFFF' }}>
-          <th style={{ width: '28%', textAlign: 'left', padding: density.cellPad, fontWeight: 700 }}>
+        <tr style={{ backgroundColor: '#17324D', color: '#FFFFFF', borderBottom: '1px solid #25496d' }}>
+          <th
+            rowSpan={2}
+            style={{
+              width: isDat ? '15%' : '21%',
+              textAlign: 'left',
+              padding: density.cellPad,
+              fontWeight: 700,
+              verticalAlign: 'middle',
+            }}
+          >
             Union
           </th>
-          <th style={{ width: '13%', textAlign: 'left', padding: density.cellPad, fontWeight: 700 }}>
+          <th
+            rowSpan={2}
+            style={{
+              width: isDat ? '7.5%' : '9.5%',
+              textAlign: 'left',
+              padding: density.cellPad,
+              fontWeight: 700,
+              borderLeft: '1px solid #25496d',
+              verticalAlign: 'middle',
+            }}
+          >
             Group
           </th>
-          <th style={{ width: '14%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
-            Previous ({unit})
+          <th colSpan={4} style={{ ...thStyle, textAlign: 'center' }}>
+            Procurement ({unit})
           </th>
-          <th style={{ width: '14%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
-            Current ({unit})
+          {isDat && (
+            <th colSpan={3} style={{ ...thStyle, textAlign: 'center' }}>
+              Farmer Count
+            </th>
+          )}
+          <th colSpan={2} style={{ ...thStyle, textAlign: 'center' }}>
+            Previous Cycle
           </th>
-          <th style={{ width: '16%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
-            Change ({unit})
+          <th colSpan={2} style={{ ...thStyle, textAlign: 'center' }}>
+            Current Cycle
           </th>
-          <th style={{ width: '15%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
-            Change %
-          </th>
+        </tr>
+        <tr style={{ backgroundColor: '#1C3D5E', color: '#DCE8F0', fontSize: '90%' }}>
+          <th style={{ width: isDat ? '8%' : '10%', textAlign: 'right', ...thStyle }}>Previous</th>
+          <th style={{ width: isDat ? '8%' : '10%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Current</th>
+          <th style={{ width: isDat ? '8%' : '10%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change</th>
+          <th style={{ width: isDat ? '7.5%' : '9.5%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change %</th>
+          {isDat && (
+            <>
+              <th style={{ width: '5.5%', textAlign: 'right', ...thStyle }}>Prev</th>
+              <th style={{ width: '5.5%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Curr</th>
+              <th style={{ width: '10.5%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change</th>
+            </>
+          )}
+          <th style={{ width: isDat ? '5.5%' : '7%', textAlign: 'right', ...thStyle }}>Fat %</th>
+          <th style={{ width: isDat ? '5.5%' : '7%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>SNF %</th>
+          <th style={{ width: isDat ? '6.8%' : '8%', textAlign: 'right', ...thStyle }}>Fat %</th>
+          <th style={{ width: isDat ? '6.7%' : '8%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>SNF %</th>
         </tr>
       </thead>
       <tbody>
         {unionsRanked.length === 0 ? (
           <tr style={{ backgroundColor: '#F5F8FA' }}>
             <td
-              colSpan={6}
+              colSpan={isDat ? 13 : 10}
               style={{
                 padding: density.cellPad,
                 color: '#647482',
@@ -349,6 +402,9 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
             const rowBg = idx % 2 === 0 ? '#FFFFFF' : '#F5F8FA';
             const badge = getGroupBadgeStyle(u.rankCategory);
             const valColor = getDirectionColor(u.direction);
+            const fatColor = getDirectionColor(u.fat.direction);
+            const snfColor = getDirectionColor(u.snf.direction);
+            const farmerColor = getDirectionColor(u.farmers?.direction);
             return (
               <tr
                 key={u.id}
@@ -365,7 +421,7 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
                     color: '#17324D',
                     borderBottom: '1px solid #E2E8F0',
                     wordBreak: 'break-word',
-                    lineHeight: 1.2,
+                    lineHeight: 1.15,
                   }}
                 >
                   {u.name}
@@ -379,14 +435,15 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
                   <span
                     style={{
                       display: 'inline-block',
-                      padding: '1px 5px',
+                      padding: '1px 4px',
                       borderRadius: '3px',
                       backgroundColor: badge.bg,
                       color: badge.color,
                       border: `1px solid ${badge.border}`,
                       fontWeight: 700,
-                      fontSize: '90%',
+                      fontSize: '84%',
                       lineHeight: 1.15,
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {u.group}
@@ -433,12 +490,118 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
                     color: valColor,
                     borderBottom: '1px solid #E2E8F0',
                     fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
                     {!u.isMissing && <TrendArrow direction={u.direction} size={density.arrowSize - 1} />}
                     <span>{u.pctLabel}</span>
                   </span>
+                </td>
+                {isDat && (
+                  <>
+                    <td
+                      style={{
+                        padding: density.cellPad,
+                        textAlign: 'right',
+                        borderBottom: '1px solid #E2E8F0',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {formatIndianNumber(u.farmers?.previous, 0)}
+                    </td>
+                    <td
+                      style={{
+                        padding: density.cellPad,
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        borderBottom: '1px solid #E2E8F0',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {formatIndianNumber(u.farmers?.current, 0)}
+                    </td>
+                    <td
+                      style={{
+                        padding: density.cellPad,
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        color: farmerColor,
+                        borderBottom: '1px solid #E2E8F0',
+                        fontVariantNumeric: 'tabular-nums',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {u.farmers && !u.farmers.isMissing ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
+                          <TrendArrow direction={u.farmers.direction} size={density.arrowSize - 1} />
+                          <span>{formatUnionFarmerChange(u.farmers)}</span>
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </>
+                )}
+                <td
+                  style={{
+                    padding: density.cellPad,
+                    textAlign: 'right',
+                    borderBottom: '1px solid #E2E8F0',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {u.fat.previous !== null ? `${u.fat.previous.toFixed(2)}%` : '—'}
+                </td>
+                <td
+                  style={{
+                    padding: density.cellPad,
+                    textAlign: 'right',
+                    borderBottom: '1px solid #E2E8F0',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {u.snf.previous !== null ? `${u.snf.previous.toFixed(2)}%` : '—'}
+                </td>
+                <td
+                  style={{
+                    padding: density.cellPad,
+                    textAlign: 'right',
+                    fontWeight: 700,
+                    color: u.fat.isMissing ? '#263746' : fatColor,
+                    borderBottom: '1px solid #E2E8F0',
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {u.fat.current !== null ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
+                      <span>{u.fat.current.toFixed(2)}%</span>
+                      {!u.fat.isMissing && <TrendArrow direction={u.fat.direction} size={density.arrowSize - 1} />}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td
+                  style={{
+                    padding: density.cellPad,
+                    textAlign: 'right',
+                    fontWeight: 700,
+                    color: u.snf.isMissing ? '#263746' : snfColor,
+                    borderBottom: '1px solid #E2E8F0',
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {u.snf.current !== null ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
+                      <span>{u.snf.current.toFixed(2)}%</span>
+                      {!u.snf.isMissing && <TrendArrow direction={u.snf.direction} size={density.arrowSize - 1} />}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
                 </td>
               </tr>
             );
@@ -529,7 +692,7 @@ export function ReportSheet({
         >
           <div>
             <div style={{ fontSize: density.titleSize, fontWeight: 700, lineHeight: 1.15 }}>
-              {type} <span style={{ fontWeight: 300, opacity: 0.75 }}>|</span> Procurement Performance
+              {type} <span style={{ fontWeight: 300, opacity: 0.75 }}>|</span> Procurement Performance <span style={{ fontWeight: 300, opacity: 0.75 }}>|</span> Analysis by ICCC
             </div>
             <div style={{ fontSize: density.subtitleSize, color: '#DCE8F0', marginTop: '2px' }}>
               {cycleSubtitle}
@@ -552,13 +715,28 @@ export function ReportSheet({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: type === 'DAT' ? 'repeat(6, 1fr)' : 'repeat(4, 1fr)',
+            gridTemplateColumns: type === 'DAT' ? 'repeat(6, 1fr)' : 'repeat(5, 1fr)',
             backgroundColor: '#EAF1F5',
             borderBottom: '1px solid #D5E2EA',
           }}
         >
           {type === 'DAT' ? (
             <>
+              <div style={{ padding: density.kpiPad, borderRight: '1px solid #D5E2EA' }}>
+                <div style={{ fontSize: '6.3pt', fontWeight: 700, color: '#647482', letterSpacing: '0.03em' }}>
+                  ACTIVE DCS
+                </div>
+                <div style={{ fontSize: density.kpiValSize, fontWeight: 700, color: '#17324D', marginTop: '2px' }}>
+                  {formatIndianNumber(metrics.activeDcs.current, 0)}
+                </div>
+                <KpiDelta
+                  metric={metrics.activeDcs}
+                  formatAbs={(v) => formatIndianNumber(v, 0, true)}
+                  arrowSize={density.arrowSize}
+                  fontSize={density.kpiSubSize}
+                />
+              </div>
+
               <div style={{ padding: density.kpiPad, borderRight: '1px solid #D5E2EA' }}>
                 <div style={{ fontSize: '6.3pt', fontWeight: 700, color: '#647482', letterSpacing: '0.03em' }}>
                   FARMER COUNT
@@ -606,21 +784,6 @@ export function ReportSheet({
 
               <div style={{ padding: density.kpiPad, borderRight: '1px solid #D5E2EA' }}>
                 <div style={{ fontSize: '6.3pt', fontWeight: 700, color: '#647482', letterSpacing: '0.03em' }}>
-                  ACTIVE DCS
-                </div>
-                <div style={{ fontSize: density.kpiValSize, fontWeight: 700, color: '#17324D', marginTop: '2px' }}>
-                  {formatIndianNumber(metrics.activeDcs.current, 0)}
-                </div>
-                <KpiDelta
-                  metric={metrics.activeDcs}
-                  formatAbs={(v) => formatIndianNumber(v, 0, true)}
-                  arrowSize={density.arrowSize}
-                  fontSize={density.kpiSubSize}
-                />
-              </div>
-
-              <div style={{ padding: density.kpiPad, borderRight: '1px solid #D5E2EA' }}>
-                <div style={{ fontSize: '6.3pt', fontWeight: 700, color: '#647482', letterSpacing: '0.03em' }}>
                   AVERAGE FAT
                 </div>
                 <div style={{ fontSize: density.kpiValSize, fontWeight: 700, color: '#17324D', marginTop: '2px' }}>
@@ -653,13 +816,28 @@ export function ReportSheet({
             <>
               <div style={{ padding: density.kpiPad, borderRight: '1px solid #D5E2EA' }}>
                 <div style={{ fontSize: '6.3pt', fontWeight: 700, color: '#647482', letterSpacing: '0.03em' }}>
-                  ACTIVE DCS COUNT
+                  ACTIVE DCS
                 </div>
                 <div style={{ fontSize: density.kpiValSize, fontWeight: 700, color: '#17324D', marginTop: '2px' }}>
                   {formatIndianNumber(metrics.activeDcs.current, 0)}
                 </div>
                 <KpiDelta
                   metric={metrics.activeDcs}
+                  formatAbs={(v) => formatIndianNumber(v, 0, true)}
+                  arrowSize={density.arrowSize}
+                  fontSize={density.kpiSubSize}
+                />
+              </div>
+
+              <div style={{ padding: density.kpiPad, borderRight: '1px solid #D5E2EA' }}>
+                <div style={{ fontSize: '6.3pt', fontWeight: 700, color: '#647482', letterSpacing: '0.03em' }}>
+                  ACTIVE FARMER
+                </div>
+                <div style={{ fontSize: density.kpiValSize, fontWeight: 700, color: '#17324D', marginTop: '2px' }}>
+                  {formatIndianNumber(metrics.activeFarmers.current, 0)}
+                </div>
+                <KpiDelta
+                  metric={metrics.activeFarmers}
                   formatAbs={(v) => formatIndianNumber(v, 0, true)}
                   arrowSize={density.arrowSize}
                   fontSize={density.kpiSubSize}
@@ -740,17 +918,20 @@ export function ReportSheet({
               >
                 <thead>
                   <tr style={{ backgroundColor: '#17324D', color: '#FFFFFF' }}>
-                    <th style={{ width: '25%', textAlign: 'left', padding: density.cellPad, fontWeight: 700 }}>
+                    <th style={{ width: '24%', textAlign: 'left', padding: density.cellPad, fontWeight: 700 }}>
                       Metric
                     </th>
-                    <th style={{ width: '25%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
-                      Previous cycle{prevRangeShort ? ` (${prevRangeShort})` : ''}
+                    <th style={{ width: '20%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
+                      Previous cycle
                     </th>
-                    <th style={{ width: '25%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
-                      Current cycle{currRangeShort ? ` (${currRangeShort})` : ''}
+                    <th style={{ width: '20%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
+                      Current cycle
                     </th>
-                    <th style={{ width: '25%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
+                    <th style={{ width: '18%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
                       Net change
+                    </th>
+                    <th style={{ width: '18%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>
+                      Change %
                     </th>
                   </tr>
                 </thead>
@@ -776,6 +957,21 @@ export function ReportSheet({
                     >
                       {metrics.activeDcs.isMissing ? '—' : formatIndianNumber(metrics.activeDcs.absChange, 0, true)}
                     </td>
+                    <td
+                      style={{
+                        padding: density.cellPad,
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        color: getDirectionColor(metrics.activeDcs.direction),
+                        borderBottom: '1px solid #E2E8F0',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
+                        {!metrics.activeDcs.isMissing && <TrendArrow direction={metrics.activeDcs.direction} size={density.arrowSize - 1} />}
+                        <span>{metrics.activeDcs.pctLabel}</span>
+                      </span>
+                    </td>
                   </tr>
                   <tr style={{ backgroundColor: '#F5F8FA' }}>
                     <td style={{ padding: density.cellPad, fontWeight: 600, borderBottom: '1px solid #E2E8F0' }}>
@@ -798,6 +994,21 @@ export function ReportSheet({
                     >
                       {metrics.activeFarmers.isMissing ? '—' : formatIndianNumber(metrics.activeFarmers.absChange, 0, true)}
                     </td>
+                    <td
+                      style={{
+                        padding: density.cellPad,
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        color: getDirectionColor(metrics.activeFarmers.direction),
+                        borderBottom: '1px solid #E2E8F0',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
+                        {!metrics.activeFarmers.isMissing && <TrendArrow direction={metrics.activeFarmers.direction} size={density.arrowSize - 1} />}
+                        <span>{metrics.activeFarmers.pctLabel}</span>
+                      </span>
+                    </td>
                   </tr>
                   <tr style={{ backgroundColor: '#FFFFFF' }}>
                     <td style={{ padding: density.cellPad, fontWeight: 600, borderBottom: '1px solid #E2E8F0' }}>
@@ -819,6 +1030,21 @@ export function ReportSheet({
                       }}
                     >
                       {metrics.totalAmount.isMissing ? '—' : formatIndianNumber(metrics.totalAmount.absChange, 2, true)}
+                    </td>
+                    <td
+                      style={{
+                        padding: density.cellPad,
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        color: getDirectionColor(metrics.totalAmount.direction),
+                        borderBottom: '1px solid #E2E8F0',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', justifyContent: 'flex-end' }}>
+                        {!metrics.totalAmount.isMissing && <TrendArrow direction={metrics.totalAmount.direction} size={density.arrowSize - 1} />}
+                        <span>{metrics.totalAmount.pctLabel}</span>
+                      </span>
                     </td>
                   </tr>
                 </tbody>

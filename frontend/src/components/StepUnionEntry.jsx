@@ -22,6 +22,16 @@ function GroupPill({ group, rankCategory }) {
   );
 }
 
+function formatFarmerDeltaText(farmers) {
+  if (!farmers || farmers.isMissing) return '—';
+  const absFormatted = formatIndianNumber(Math.abs(farmers.absChange), 0);
+  if (farmers.absChange === 0) {
+    return `${absFormatted} (0.00%)`;
+  }
+  const pctPart = farmers.pctChange !== null ? farmers.pctLabel : farmers.pctLabel;
+  return `${absFormatted} (${pctPart})`;
+}
+
 function UnionTableBlock({
   title,
   unit,
@@ -31,6 +41,7 @@ function UnionTableBlock({
   onAddRow,
   onRemoveRow,
 }) {
+  const isDat = unit === 'L';
   const calcById = new Map(calcUnions.allInEntryOrder.map((u) => [u.id, u]));
 
   return (
@@ -116,23 +127,53 @@ function UnionTableBlock({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] border-collapse text-left text-xs">
+          <table className={`w-full ${isDat ? 'min-w-[1440px]' : 'min-w-[1160px]'} border-collapse text-left text-xs`}>
             <thead>
-              <tr className="bg-[#17324D] text-white">
-                <th className="px-3 py-2.5 font-semibold w-10">#</th>
-                <th className="px-3 py-2.5 font-semibold min-w-[200px]">Union Name</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Prev. Cycle ({unit})</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Curr. Cyle ({unit})</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Net Change</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Change %</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Prev Fat%</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Curr Fat%</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Fat Δ</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Prev SNF%</th>
-                <th className="px-2 py-2.5 font-semibold text-right">Curr SNF%</th>
-                <th className="px-2 py-2.5 font-semibold text-right">SNF Δ</th>
-                <th className="px-3 py-2.5 font-semibold">Derived Group</th>
-                <th className="px-2 py-2.5 font-semibold text-center w-12">Del</th>
+              <tr className="bg-[#17324D] text-white border-b border-[#25496d]">
+                <th rowSpan={2} className="px-3 py-2 font-semibold w-10 align-middle">#</th>
+                <th rowSpan={2} className="px-3 py-2 font-semibold min-w-[200px] align-middle">Union Name</th>
+                <th colSpan={4} className="px-2 py-1.5 font-semibold text-center border-l border-[#25496d]">
+                  Procurement ({unit})
+                </th>
+                {isDat && (
+                  <th colSpan={3} className="px-2 py-1.5 font-semibold text-center border-l border-[#25496d]">
+                    Farmer Count
+                  </th>
+                )}
+                <th colSpan={2} className="px-2 py-1.5 font-semibold text-center border-l border-[#25496d]">
+                  Previous Cycle
+                </th>
+                <th colSpan={2} className="px-2 py-1.5 font-semibold text-center border-l border-[#25496d]">
+                  Current Cycle
+                </th>
+                <th colSpan={2} className="px-2 py-1.5 font-semibold text-center border-l border-[#25496d]">
+                  Change (pp)
+                </th>
+                <th rowSpan={2} className="px-3 py-2 font-semibold border-l border-[#25496d] align-middle">
+                  Derived Group
+                </th>
+                <th rowSpan={2} className="px-2 py-2 font-semibold text-center w-12 align-middle">
+                  Del
+                </th>
+              </tr>
+              <tr className="bg-[#1c3d5e] text-slate-100 text-[11px]">
+                <th className="px-2 py-1.5 font-semibold text-right border-l border-[#25496d]">Prev ({unit})</th>
+                <th className="px-2 py-1.5 font-semibold text-right">Curr ({unit})</th>
+                <th className="px-2 py-1.5 font-semibold text-right">Net Change</th>
+                <th className="px-2 py-1.5 font-semibold text-right">Change %</th>
+                {isDat && (
+                  <>
+                    <th className="px-2 py-1.5 font-semibold text-right border-l border-[#25496d]">Prev</th>
+                    <th className="px-2 py-1.5 font-semibold text-right">Curr</th>
+                    <th className="px-2 py-1.5 font-semibold text-right">Change</th>
+                  </>
+                )}
+                <th className="px-2 py-1.5 font-semibold text-right border-l border-[#25496d]">Fat %</th>
+                <th className="px-2 py-1.5 font-semibold text-right">SNF %</th>
+                <th className="px-2 py-1.5 font-semibold text-right border-l border-[#25496d]">Fat %</th>
+                <th className="px-2 py-1.5 font-semibold text-right">SNF %</th>
+                <th className="px-2 py-1.5 font-semibold text-right border-l border-[#25496d]">Fat Δ</th>
+                <th className="px-2 py-1.5 font-semibold text-right">SNF Δ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -154,6 +195,12 @@ function UnionTableBlock({
                   calc?.snf?.direction === 'positive'
                     ? 'text-emerald-700'
                     : calc?.snf?.direction === 'negative'
+                      ? 'text-rose-700'
+                      : 'text-slate-600';
+                const farmerColor =
+                  calc?.farmers?.direction === 'positive'
+                    ? 'text-emerald-700'
+                    : calc?.farmers?.direction === 'negative'
                       ? 'text-rose-700'
                       : 'text-slate-600';
 
@@ -207,7 +254,41 @@ function UnionTableBlock({
                         '—'
                       )}
                     </td>
-                    <td className="px-1.5 py-1.5">
+                    {isDat && (
+                      <>
+                        <td className="px-1.5 py-1.5 border-l border-slate-200">
+                          <input
+                            type="number"
+                            step="1"
+                            value={row.prevFarmers ?? ''}
+                            onChange={(e) => onUpdateRow(row.id, { prevFarmers: e.target.value })}
+                            placeholder="0"
+                            className="w-20 rounded border border-slate-300 bg-white px-2 py-1.5 text-right text-xs tabular-nums focus:border-[#17324D] focus:outline-none"
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5">
+                          <input
+                            type="number"
+                            step="1"
+                            value={row.currFarmers ?? ''}
+                            onChange={(e) => onUpdateRow(row.id, { currFarmers: e.target.value })}
+                            placeholder="0"
+                            className="w-20 rounded border border-slate-300 bg-white px-2 py-1.5 text-right text-xs tabular-nums focus:border-[#17324D] focus:outline-none"
+                          />
+                        </td>
+                        <td className={`px-2 py-2 text-right font-bold tabular-nums whitespace-nowrap ${farmerColor}`}>
+                          {calc && !calc.farmers.isMissing ? (
+                            <span className="inline-flex items-center justify-end gap-1">
+                              <TrendArrow direction={calc.farmers.direction} size={12} />
+                              <span>{formatFarmerDeltaText(calc.farmers)}</span>
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </>
+                    )}
+                    <td className="px-1.5 py-1.5 border-l border-slate-200">
                       <input
                         type="number"
                         step="0.01"
@@ -221,21 +302,18 @@ function UnionTableBlock({
                       <input
                         type="number"
                         step="0.01"
-                        value={row.currFat}
-                        onChange={(e) => onUpdateRow(row.id, { currFat: e.target.value })}
+                        value={row.prevSnf}
+                        onChange={(e) => onUpdateRow(row.id, { prevSnf: e.target.value })}
                         placeholder="0.00"
                         className="w-16 rounded border border-slate-300 bg-white px-1.5 py-1.5 text-right text-xs tabular-nums focus:border-[#17324D] focus:outline-none"
                       />
                     </td>
-                    <td className={`px-2 py-2 text-right font-semibold tabular-nums whitespace-nowrap ${fatColor}`}>
-                      {calc && !calc.fat.isMissing ? formatPP(calc.fat.absChange) : '—'}
-                    </td>
-                    <td className="px-1.5 py-1.5">
+                    <td className="px-1.5 py-1.5 border-l border-slate-200">
                       <input
                         type="number"
                         step="0.01"
-                        value={row.prevSnf}
-                        onChange={(e) => onUpdateRow(row.id, { prevSnf: e.target.value })}
+                        value={row.currFat}
+                        onChange={(e) => onUpdateRow(row.id, { currFat: e.target.value })}
                         placeholder="0.00"
                         className="w-16 rounded border border-slate-300 bg-white px-1.5 py-1.5 text-right text-xs tabular-nums focus:border-[#17324D] focus:outline-none"
                       />
@@ -249,6 +327,9 @@ function UnionTableBlock({
                         placeholder="0.00"
                         className="w-16 rounded border border-slate-300 bg-white px-1.5 py-1.5 text-right text-xs tabular-nums focus:border-[#17324D] focus:outline-none"
                       />
+                    </td>
+                    <td className={`px-2 py-2 text-right font-semibold tabular-nums whitespace-nowrap border-l border-slate-200 ${fatColor}`}>
+                      {calc && !calc.fat.isMissing ? formatPP(calc.fat.absChange) : '—'}
                     </td>
                     <td className={`px-2 py-2 text-right font-semibold tabular-nums whitespace-nowrap ${snfColor}`}>
                       {calc && !calc.snf.isMissing ? formatPP(calc.snf.absChange) : '—'}

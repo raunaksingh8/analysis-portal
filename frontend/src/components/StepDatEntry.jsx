@@ -130,8 +130,8 @@ export function StepDatEntry({ dat, calcDat, onChange, onNext }) {
             step="1"
           />
           <MetricInputRow
-            label="Active Farmers"
-            hint="Total pouring farmers in the cycle"
+            label="Active Farmer Count"
+            hint="Total pouring farmers in the cycle (DAT only)"
             prevVal={dat.prevActiveFarmers}
             currVal={dat.currActiveFarmers}
             onPrevChange={(v) => onChange({ prevActiveFarmers: v })}

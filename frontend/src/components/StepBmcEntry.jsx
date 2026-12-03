@@ -100,7 +100,7 @@ export function StepBmcEntry({ bmc, calcBmc, onChange, onNext }) {
       {/* Section A: DCS Participation */}
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 className="text-base font-bold text-[#17324D]">
-          A. DCS & Farmer Participation
+          A. DCS &amp; Farmer Participation
         </h3>
         <p className="mt-0.5 text-xs text-slate-500">
           Enter previous-cycle and current-cycle BMC Active DCS and Active Farmer figures.

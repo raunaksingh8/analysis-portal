@@ -200,6 +200,28 @@ describe('Recommendation Engine & Action Point Edit Preservation', () => {
     expect(blankRecs.BMC).toHaveLength(0);
   });
 
+  it('preserves BMC farmer participation analysis and computes DAT union-wise farmer counts', () => {
+    const sample = createSampleFormState();
+    const calc = runFullCalculations(sample);
+    const recs = generateSystemRecommendations(calc, DEFAULT_THRESHOLDS, 'BOTH');
+
+    // BMC farmer functionality restored
+    expect(recs.DAT.some((r) => r.ruleKey.includes('farmer'))).toBe(true);
+    expect(recs.BMC.some((r) => r.ruleKey.includes('farmer'))).toBe(true);
+    expect(calc.bmc.observations.participationObs.toLowerCase()).toContain('farmer');
+
+    // DAT union-wise farmer counts
+    const firstDatUnion = calc.dat.unions.allInEntryOrder[0];
+    expect(firstDatUnion.farmers.previous).toBe(9240);
+    expect(firstDatUnion.farmers.current).toBe(9680);
+    expect(firstDatUnion.farmers.absChange).toBe(440);
+    expect(firstDatUnion.farmers.pctChange).toBeCloseTo(4.7619, 3);
+    expect(firstDatUnion.farmers.direction).toBe('positive');
+
+    const flatUnion = calc.dat.unions.allInEntryOrder.find((u) => u.farmers.absChange === 0);
+    expect(flatUnion.farmers.direction).toBe('neutral');
+  });
+
   it('preserves user edits, keeps removed rules excluded, and keeps manual items on recalculation', () => {
     const sample = createSampleFormState();
     const calc1 = runFullCalculations(sample);
