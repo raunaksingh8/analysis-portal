@@ -203,14 +203,14 @@ export default function App() {
       prev.map((item) =>
         item.id === id
           ? {
-              ...item,
-              priority: draft.priority,
-              scope: draft.scope,
-              observation: draft.observation,
-              recommendedAction: draft.recommendedAction,
-              responsibility: draft.responsibility,
-              isUserEdited: true,
-            }
+            ...item,
+            priority: draft.priority,
+            scope: draft.scope,
+            observation: draft.observation,
+            recommendedAction: draft.recommendedAction,
+            responsibility: draft.responsibility,
+            isUserEdited: true,
+          }
           : item
       )
     );
@@ -305,9 +305,9 @@ export default function App() {
                 DAT &amp; BMC Procurement Analysis Portal
               </h1>
             </div>
-            <p className="mt-0.5 text-xs text-[#DCE8F0]">
+            {/* <p className="mt-0.5 text-xs text-[#DCE8F0]">
               Client-side cycle comparison, rule-based observations, and two-page A4 landscape PDF generator
-            </p>
+            </p> */}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -374,20 +374,18 @@ export default function App() {
                       setActiveTab(tab.id);
                     }
                   }}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
-                    active
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${active
                       ? 'bg-white text-[#17324D] shadow-xs'
                       : enabled
                         ? 'text-slate-200 hover:bg-white/10 hover:text-white'
                         : 'cursor-not-allowed text-slate-500 opacity-50'
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                      active
+                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${active
                         ? 'bg-[#17324D] text-white'
                         : 'bg-white/15 text-slate-200'
-                    }`}
+                      }`}
                   >
                     {tab.num}
                   </span>

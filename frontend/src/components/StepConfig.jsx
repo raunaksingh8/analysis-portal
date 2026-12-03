@@ -11,12 +11,12 @@ const SCOPE_OPTIONS = [
   {
     value: 'DAT',
     title: 'DAT Only',
-    desc: 'Dairy Application Tool procurement & farmer participation analysis.',
+    desc: 'Direct Account Transfer (DAT) procurement, quality & farmer participation analysis.',
   },
   {
     value: 'BMC',
     title: 'BMC Only',
-    desc: 'Bulk Milk Cooler DCS participation & procurement analysis.',
+    desc: 'Bulk Milk Cooler (BMC) procurement and quality analysis.',
   },
 ];
 
@@ -52,20 +52,18 @@ export function StepConfig({ config, onChange, onNext }) {
                   key={opt.value}
                   type="button"
                   onClick={() => onChange({ reportScope: opt.value })}
-                  className={`rounded-xl border p-4 text-left transition-all ${
-                    active
-                      ? 'border-[#17324D] bg-[#EAF1F5]/70 ring-2 ring-[#17324D]/20'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                  }`}
+                  className={`rounded-xl border p-4 text-left transition-all ${active
+                    ? 'border-[#17324D] bg-[#EAF1F5]/70 ring-2 ring-[#17324D]/20'
+                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#17324D]">{opt.title}</span>
                     <span
-                      className={`h-4 w-4 rounded-full border-2 ${
-                        active
-                          ? 'border-[#17324D] bg-[#17324D]'
-                          : 'border-slate-300 bg-white'
-                      }`}
+                      className={`h-4 w-4 rounded-full border-2 ${active
+                        ? 'border-[#17324D] bg-[#17324D]'
+                        : 'border-slate-300 bg-white'
+                        }`}
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600">{opt.desc}</p>
