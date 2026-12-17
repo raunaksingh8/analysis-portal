@@ -5,6 +5,7 @@ import {
   formatCurrency,
   formatPP,
   buildReportFilename,
+  formatReportTimestampIST,
 } from '../formatters.js';
 import {
   calculateMetricComparison,
@@ -46,6 +47,11 @@ describe('Formatters & Missing vs Zero distinction', () => {
       currentEnd: '2026-11-30',
     });
     expect(filename).toBe('DAT_BMC_Procurement_Analysis_21-30_NOV_2026.pdf');
+  });
+
+  it('formats report generation timestamp in IST', () => {
+    const sampleDate = new Date('2026-12-17T05:00:00Z'); // 10:30 AM IST
+    expect(formatReportTimestampIST(sampleDate)).toBe('17-Dec-2026 | 10:30 AM');
   });
 });
 

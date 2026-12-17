@@ -1,42 +1,57 @@
 import React, { useState } from 'react';
-import { User, Lock, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
-import { validateLoginCredentials } from '../utils/auth.js';
+import { Phone, Lock, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
+import { loginUser } from '../services/api.js';
 
-export function LoginScreen({ onLoginSuccess }) {
-  const [username, setUsername] = useState('');
+export function LoginScreen({ onLoginSuccess, sessionNotice = '' }) {
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState('');
+  const [formError, setFormError] = useState(sessionNotice);
   const [errorKey, setErrorKey] = useState(0);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting || isTransitioning) return;
+
+    const trimmedPhone = phoneNumber.trim();
+    const errors = {};
+    if (!trimmedPhone) {
+      errors.phoneNumber = 'Phone number is required.';
+    }
+    if (!password) {
+      errors.password = 'Password is required.';
+    }
+
+    if (errors.phoneNumber || errors.password) {
+      setFieldErrors(errors);
+      setFormError('');
+      setErrorKey((k) => k + 1);
+      return;
+    }
 
     setFormError('');
     setFieldErrors({});
     setIsSubmitting(true);
 
-    // Brief validation processing state for realistic UX feedback
-    setTimeout(() => {
-      const result = validateLoginCredentials(username, password);
-      if (!result.valid) {
-        setFieldErrors(result.fieldErrors);
-        setFormError(result.formError || '');
-        setErrorKey((k) => k + 1);
-        setIsSubmitting(false);
-        return;
+    try {
+      const res = await loginUser(trimmedPhone, password);
+      if (!res?.token) {
+        throw new Error('Authentication token was not returned by the server.');
       }
 
       setIsSubmitting(false);
       setIsTransitioning(true);
       setTimeout(() => {
-        onLoginSuccess();
-      }, 220);
-    }, 260);
+        onLoginSuccess(res.token, res.user || null);
+      }, 200);
+    } catch (err) {
+      setFormError(err?.message || 'Invalid phone number or password.');
+      setErrorKey((k) => k + 1);
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -78,44 +93,44 @@ export function LoginScreen({ onLoginSuccess }) {
             </div>
           )}
 
-          {/* Username Field */}
+          {/* Phone Number Field */}
           <div>
             <label
-              htmlFor="login-username"
+              htmlFor="login-phone"
               className="mb-1.5 block text-xs font-bold tracking-wide text-[#17324D] uppercase"
             >
-              Username
+              Phone Number
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <User className="h-4 w-4" />
+                <Phone className="h-4 w-4" />
               </span>
               <input
-                id="login-username"
-                name="username"
+                id="login-phone"
+                name="phone_number"
                 type="text"
                 autoComplete="username"
-                value={username}
+                value={phoneNumber}
                 disabled={isSubmitting}
                 onChange={(e) => {
-                  setUsername(e.target.value);
-                  if (fieldErrors.username) {
-                    setFieldErrors((prev) => ({ ...prev, username: '' }));
+                  setPhoneNumber(e.target.value);
+                  if (fieldErrors.phoneNumber) {
+                    setFieldErrors((prev) => ({ ...prev, phoneNumber: '' }));
                   }
                   if (formError) setFormError('');
                 }}
-                placeholder="Enter username"
-                aria-invalid={Boolean(fieldErrors.username)}
+                placeholder="Enter phone number"
+                aria-invalid={Boolean(fieldErrors.phoneNumber)}
                 className={`w-full rounded-xl border bg-white/95 py-3 pr-3.5 pl-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-2xs transition-all focus:outline-none disabled:opacity-60 ${
-                  fieldErrors.username
+                  fieldErrors.phoneNumber
                     ? 'border-rose-400 focus:border-rose-500 focus:ring-3 focus:ring-rose-500/15'
                     : 'border-slate-300/90 focus:border-[#17324D] focus:ring-3 focus:ring-[#17324D]/15'
                 }`}
               />
             </div>
-            {fieldErrors.username && (
+            {fieldErrors.phoneNumber && (
               <p className="mt-1 text-xs font-semibold text-rose-600">
-                {fieldErrors.username}
+                {fieldErrors.phoneNumber}
               </p>
             )}
           </div>

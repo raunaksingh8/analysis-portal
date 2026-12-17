@@ -7,6 +7,7 @@ import {
   formatProcurementSummary,
   formatPP,
   formatCycleRange,
+  formatReportTimestampIST,
 } from '../utils/formatters.js';
 
 function getDirectionColor(direction) {
@@ -180,8 +181,10 @@ function SectionHeading({ num, title, density }) {
         color: '#17324D',
         marginTop: density.secMarginTop,
         marginBottom: density.secMarginBottom,
+        paddingBottom: '1px',
         letterSpacing: '0.01em',
-        lineHeight: 1.2,
+        lineHeight: 1.28,
+        overflow: 'visible',
       }}
     >
       <span>{num}</span>
@@ -323,7 +326,7 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
       }}
     >
       <thead>
-        <tr style={{ backgroundColor: '#17324D', color: '#FFFFFF', borderBottom: '1px solid #25496d' }}>
+        <tr style={{ backgroundColor: '#17324D', color: '#FFFFFF', borderBottom: '1px solid #25496d', lineHeight: 1.25 }}>
           <th
             rowSpan={2}
             style={{
@@ -619,6 +622,7 @@ export function ReportSheet({
   actionPoints,
   onOverflowChange,
   sheetRef,
+  generatedAt,
 }) {
   const innerRef = useRef(null);
   const sectionCalc = type === 'DAT' ? calculations.dat : calculations.bmc;
@@ -677,7 +681,7 @@ export function ReportSheet({
       <div
         ref={innerRef}
         className="report-page-content"
-        style={{ overflow: 'hidden' }}
+        style={{ overflowX: 'visible', overflowY: 'hidden' }}
       >
         {/* Dark Navy Header */}
         <div
@@ -1426,14 +1430,27 @@ export function ReportSheet({
           marginTop: '3px',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
-          fontSize: '6.5pt',
+          alignItems: 'flex-start',
+          fontSize: '6.3pt',
           color: '#647482',
-          letterSpacing: '0.04em',
+          letterSpacing: '0.03em',
+          lineHeight: 1.25,
         }}
       >
-        <span>{config.reportTitle ? config.reportTitle.toUpperCase() : 'DAT & BMC PROCUREMENT PERFORMANCE'}</span>
-        <span>DAT &amp; BMC PROCUREMENT PERFORMANCE  |  {orgName.toUpperCase()}</span>
+        <div>
+          <div>
+            {config.reportTitle ? config.reportTitle.toUpperCase() : 'DAT & BMC PROCUREMENT PERFORMANCE'}
+          </div>
+          <div style={{ fontSize: '6pt', color: '#475569', fontWeight: 600, marginTop: '1px', letterSpacing: '0.01em' }}>
+            Report Generated On: {formatReportTimestampIST(generatedAt || new Date())}
+          </div>
+          <div style={{ fontSize: '5.5pt', color: '#7A8A99', fontStyle: 'italic', marginTop: '0.5px', letterSpacing: '0.01em' }}>
+            This figure may be subject to change.*
+          </div>
+        </div>
+        <span style={{ whiteSpace: 'nowrap' }}>
+          DAT &amp; BMC PROCUREMENT PERFORMANCE  |  {orgName.toUpperCase()}
+        </span>
       </div>
     </div>
   );

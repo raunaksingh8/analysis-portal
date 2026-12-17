@@ -32,6 +32,7 @@ export function StepReportPreview({
   const [exporting, setExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState('');
   const [overflowMap, setOverflowMap] = useState({ DAT: 0, BMC: 0 });
+  const [generatedAt, setGeneratedAt] = useState(() => new Date());
 
   // Off-screen unscaled export refs so zoom never distorts PDF export
   const datExportRef = useRef(null);
@@ -46,6 +47,8 @@ export function StepReportPreview({
   const handleExportPdf = async () => {
     setExporting(true);
     setExportSuccess('');
+    setGeneratedAt(new Date());
+    await new Promise((r) => setTimeout(r, 40));
     try {
       const pdf = new jsPDF({
         orientation: 'landscape',
@@ -272,6 +275,7 @@ export function StepReportPreview({
                   calculations={calculations}
                   actionPoints={actionPoints}
                   onOverflowChange={handleOverflowChange}
+                  generatedAt={generatedAt}
                 />
               </div>
             </div>
@@ -305,6 +309,7 @@ export function StepReportPreview({
                   calculations={calculations}
                   actionPoints={actionPoints}
                   onOverflowChange={handleOverflowChange}
+                  generatedAt={generatedAt}
                 />
               </div>
             </div>
@@ -325,6 +330,7 @@ export function StepReportPreview({
               config={config}
               calculations={calculations}
               actionPoints={actionPoints}
+              generatedAt={generatedAt}
             />
           </div>
         )}
@@ -336,6 +342,7 @@ export function StepReportPreview({
               config={config}
               calculations={calculations}
               actionPoints={actionPoints}
+              generatedAt={generatedAt}
             />
           </div>
         )}

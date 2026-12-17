@@ -167,3 +167,29 @@ export function buildReportFilename(config) {
 
   return `${scopePrefix}_${sanitizedRange}.pdf`;
 }
+
+/**
+ * Format a Date object in Indian Standard Time (IST) as:
+ * "17-Dec-2026 | 10:30 AM"
+ */
+export function formatReportTimestampIST(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).formatToParts(date);
+
+  const get = (type) => parts.find((p) => p.type === type)?.value || '';
+  const day = get('day');
+  const month = get('month');
+  const year = get('year');
+  const hour = get('hour');
+  const minute = get('minute');
+  const dayPeriod = get('dayPeriod').toUpperCase();
+
+  return `${day}-${month}-${year} | ${hour}:${minute} ${dayPeriod}`;
+}

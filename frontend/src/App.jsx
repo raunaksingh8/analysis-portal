@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   Settings,
   Database,
@@ -13,11 +13,41 @@ import {
   CheckCircle2,
   AlertCircle,
   LogOut,
+  Save,
+  Loader2,
+  User,
+  ChevronDown,
+  MoreHorizontal,
 } from 'lucide-react';
 import {
   getSessionAuthenticated,
-  setSessionAuthenticated,
+  getSessionUser,
+  setSessionAuth,
+  clearSessionAuth,
 } from './utils/auth.js';
+import {
+  fetchUnions,
+  fetchReports,
+  fetchDatKpi,
+  saveDatKpi,
+  fetchDatUnions,
+  saveDatUnions,
+  fetchBmcKpi,
+  saveBmcKpi,
+  fetchBmcUnions,
+  saveBmcUnions,
+} from './services/api.js';
+import {
+  mapBackendDataToFormState,
+  buildDatKpiPayload,
+  buildDatUnionsPayload,
+  buildBmcKpiPayload,
+  buildBmcUnionsPayload,
+} from './utils/mappers.js';
+import {
+  isCycleLater,
+  validateCycleSelection,
+} from './utils/cycleSelection.js';
 import { LoginScreen } from './components/LoginScreen.jsx';
 import {
   createBlankFormState,
@@ -49,7 +79,8 @@ const TABS = [
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => getSessionAuthenticated());
-  const [formData, setFormData] = useState(() => createSampleFormState());
+  const [currentUser, setCurrentUser] = useState(() => getSessionUser());
+  const [formData, setFormData] = useState(() => createBlankFormState());
   const [activeTab, setActiveTab] = useState(() => {
     const param = new URLSearchParams(window.location.search).get('tab');
     return TABS.some((t) => t.id === param) ? param : 'config';
@@ -57,7 +88,7 @@ export default function App() {
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
 
   // Separate collections: system recommendations vs user-approved action points vs removed rule keys
-  const initialCalculations = useMemo(() => runFullCalculations(createSampleFormState()), []);
+  const initialCalculations = useMemo(() => runFullCalculations(createBlankFormState()), []);
   const initialSysRecs = useMemo(
     () => generateSystemRecommendations(initialCalculations, DEFAULT_THRESHOLDS, 'BOTH'),
     [initialCalculations]
@@ -71,6 +102,52 @@ export default function App() {
   const [removedRuleKeys, setRemovedRuleKeys] = useState([]);
   const [needsRecalc, setNeedsRecalc] = useState(false);
   const [lastCalcMessage, setLastCalcMessage] = useState('');
+
+  // Backend integration state
+  const [unionMaster, setUnionMaster] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [currentReportId, setCurrentReportId] = useState('');
+  const [previousReportId, setPreviousReportId] = useState('');
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [isSavingReport, setIsSavingReport] = useState(false);
+  const [apiFeedback, setApiFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+  const [selectionError, setSelectionError] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
+  const moreMenuRef = useRef(null);
+  const profileMenuRef = useRef(null);
+
+  const isDemoMode = useMemo(
+    () => new URLSearchParams(window.location.search).get('demo') === '1',
+    []
+  );
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
+        setMoreMenuOpen(false);
+      }
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMoreMenuOpen(false);
+        setProfileMenuOpen(false);
+        setConfirmClearOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   // Live calculations for interactive input KPI cards & union delta columns
   const liveCalculations = useMemo(() => runFullCalculations(formData), [formData]);
@@ -267,97 +344,444 @@ export default function App() {
     return true;
   };
 
-  const getNextAfterConfig = () => {
-    if (scope === 'BMC') setActiveTab('bmc');
+  const getNextAfterConfig = useCallback(() => {
+    if (formData.config.reportScope === 'BMC') setActiveTab('bmc');
     else setActiveTab('dat');
-  };
+  }, [formData.config.reportScope]);
 
   const getNextAfterDat = () => {
     if (scope === 'DAT') setActiveTab('unions');
     else setActiveTab('bmc');
   };
 
-  const handleLoginSuccess = useCallback(() => {
-    setSessionAuthenticated(true);
+  const handleApiError = useCallback((err) => {
+    if (err?.status === 401) {
+      clearSessionAuth();
+      setCurrentUser(null);
+      setIsAuthenticated(false);
+      setSessionNotice(err.message || 'Your session expired. Please sign in again.');
+      return;
+    }
+    setApiFeedback({
+      type: 'error',
+      text: err?.message || 'An unexpected error occurred while communicating with the server.',
+    });
+  }, []);
+
+  const loadReportsData = useCallback(
+    async (currId, prevId, unionsList = unionMaster, reportsList = reports) => {
+      const check = validateCycleSelection(reportsList, prevId, currId);
+      if (!check.valid) {
+        setSelectionError(check.message);
+        return false;
+      }
+
+      setSelectionError('');
+      setIsLoadingReport(true);
+      setApiFeedback(null);
+      try {
+        const [
+          currDatKpi,
+          currDatUnions,
+          currBmcKpi,
+          currBmcUnions,
+          prevDatKpi,
+          prevDatUnions,
+          prevBmcKpi,
+          prevBmcUnions,
+        ] = await Promise.all([
+          fetchDatKpi(currId),
+          fetchDatUnions(currId),
+          fetchBmcKpi(currId),
+          fetchBmcUnions(currId),
+          prevId ? fetchDatKpi(prevId) : Promise.resolve(null),
+          prevId ? fetchDatUnions(prevId) : Promise.resolve([]),
+          prevId ? fetchBmcKpi(prevId) : Promise.resolve(null),
+          prevId ? fetchBmcUnions(prevId) : Promise.resolve([]),
+        ]);
+
+        const currentReport = reportsList.find((r) => r.report_id === currId) || null;
+        const previousReport = prevId
+          ? reportsList.find((r) => r.report_id === prevId) || null
+          : null;
+
+        setFormData((prevForm) => {
+          const nextForm = mapBackendDataToFormState({
+            existingFormData: prevForm,
+            unionMaster: unionsList,
+            currentReport,
+            previousReport,
+            currDatKpi,
+            prevDatKpi,
+            currDatUnions,
+            prevDatUnions,
+            currBmcKpi,
+            prevBmcKpi,
+            currBmcUnions,
+            prevBmcUnions,
+          });
+          performCalculation(null, nextForm);
+          return nextForm;
+        });
+
+        setApiFeedback({
+          type: 'success',
+          text: 'Loaded saved report data from PostgreSQL.',
+        });
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
+      } finally {
+        setIsLoadingReport(false);
+      }
+    },
+    [unionMaster, reports, performCalculation, handleApiError]
+  );
+
+  const handleContinueToDataEntry = useCallback(async () => {
+    const loaded = await loadReportsData(currentReportId, previousReportId);
+    if (loaded) {
+      getNextAfterConfig();
+    }
+  }, [loadReportsData, currentReportId, previousReportId, getNextAfterConfig]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+
+    (async () => {
+      setIsLoadingReport(true);
+      try {
+        const [unionsList, reportsList] = await Promise.all([
+          fetchUnions(),
+          fetchReports(),
+        ]);
+        if (cancelled) return;
+
+        setUnionMaster(unionsList);
+        setReports(reportsList);
+        // Do not auto-select any reporting cycle by default
+      } catch (err) {
+        if (!cancelled) {
+          handleApiError(err);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingReport(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
+  const handleSaveReport = async () => {
+    if (!currentReportId) {
+      setApiFeedback({
+        type: 'error',
+        text: 'Please select a Current Cycle Report in Report Configuration before saving.',
+      });
+      return;
+    }
+
+    setIsSavingReport(true);
+    setApiFeedback(null);
+    const activeScope = formData.config.reportScope;
+
+    try {
+      if (activeScope !== 'BMC') {
+        const datKpiPayload = buildDatKpiPayload(formData.dat);
+        await saveDatKpi(currentReportId, datKpiPayload);
+
+        const datUnionsPayload = buildDatUnionsPayload(formData.datUnions, unionMaster);
+        if (datUnionsPayload.length > 0) {
+          await saveDatUnions(currentReportId, datUnionsPayload);
+        }
+      }
+
+      if (activeScope !== 'DAT') {
+        const bmcKpiPayload = buildBmcKpiPayload(formData.bmc);
+        await saveBmcKpi(currentReportId, bmcKpiPayload);
+
+        const bmcUnionsPayload = buildBmcUnionsPayload(formData.bmcUnions, unionMaster);
+        if (bmcUnionsPayload.length > 0) {
+          await saveBmcUnions(currentReportId, bmcUnionsPayload);
+        }
+      }
+
+      performCalculation(null);
+      setApiFeedback({
+        type: 'success',
+        text: 'Report data saved to PostgreSQL successfully.',
+      });
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsSavingReport(false);
+    }
+  };
+
+  const handleSelectPreviousReport = useCallback(
+    (nextPrevId) => {
+      setSelectionError('');
+      setPreviousReportId(nextPrevId);
+
+      const prevReport = reports.find((r) => r.report_id === nextPrevId) || null;
+      const currReport = reports.find((r) => r.report_id === currentReportId) || null;
+
+      let nextCurrId = currentReportId;
+      let nextCurrReport = currReport;
+      if (!prevReport || !currReport || !isCycleLater(currReport, prevReport)) {
+        nextCurrId = '';
+        nextCurrReport = null;
+        setCurrentReportId('');
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        config: {
+          ...prev.config,
+          prevStart: prevReport?.start_date || '',
+          prevEnd: prevReport?.end_date || '',
+          currentStart: nextCurrReport?.start_date || '',
+          currentEnd: nextCurrReport?.end_date || '',
+        },
+      }));
+    },
+    [reports, currentReportId]
+  );
+
+  const handleSelectCurrentReport = useCallback(
+    (nextCurrId) => {
+      setSelectionError('');
+      setCurrentReportId(nextCurrId);
+      const currReport = reports.find((r) => r.report_id === nextCurrId) || null;
+
+      setFormData((prev) => ({
+        ...prev,
+        config: {
+          ...prev.config,
+          currentStart: currReport?.start_date || '',
+          currentEnd: currReport?.end_date || '',
+        },
+      }));
+    },
+    [reports]
+  );
+
+  const handleLoginSuccess = useCallback((token, user) => {
+    setSessionAuth(token, user);
+    setCurrentUser(user || getSessionUser());
+    setSessionNotice('');
     setIsAuthenticated(true);
   }, []);
 
   const handleLogout = useCallback(() => {
-    setSessionAuthenticated(false);
+    clearSessionAuth();
+    setCurrentUser(null);
+    setApiFeedback(null);
     setIsAuthenticated(false);
   }, []);
 
+  const formatUserRole = (role) => {
+    if (!role) return '';
+    const lower = String(role).trim().toLowerCase();
+    if (lower === 'admin') return 'Administrator';
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  };
+
+  const displayName =
+    currentUser?.full_name || currentUser?.name || currentUser?.phone_number || '';
+  const displayRole = formatUserRole(currentUser?.role);
+
   if (!isAuthenticated) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+    return <LoginScreen onLoginSuccess={handleLoginSuccess} sessionNotice={sessionNotice} />;
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900">
       {/* Top Portal Header */}
       <header className="no-print border-b border-[#10253a] bg-[#17324D] text-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-extrabold tracking-wider uppercase">
-                {formData.config.organisation || 'COMFED'}
-              </span>
-              <h1 className="text-base font-bold tracking-tight sm:text-lg">
-                DAT &amp; BMC Procurement Analysis Portal
-              </h1>
-            </div>
-            {/* <p className="mt-0.5 text-xs text-[#DCE8F0]">
-              Client-side cycle comparison, rule-based observations, and two-page A4 landscape PDF generator
-            </p> */}
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="shrink-0 rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-extrabold tracking-wider uppercase">
+              {formData.config.organisation || 'COMFED'}
+            </span>
+            <h1 className="truncate text-sm font-bold tracking-tight sm:text-base">
+              DAT &amp; BMC Procurement Analysis Portal
+            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
-              onClick={handleLoadSample}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition-colors"
+              onClick={handleSaveReport}
+              disabled={isSavingReport || isLoadingReport || !currentReportId}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Load Sample Data</span>
+              {isSavingReport ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-3.5 w-3.5" />
+                  <span>Save Report</span>
+                </>
+              )}
             </button>
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-transparent px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Clear All</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => performCalculation('actions')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-500 transition-colors"
-            >
-              <Calculator className="h-3.5 w-3.5" />
-              <span>Calculate Analysis</span>
-            </button>
+
             <button
               type="button"
               onClick={handlePreviewClick}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-[#17324D] shadow-xs hover:bg-[#EAF1F5] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#17324D] shadow-xs hover:bg-[#EAF1F5] transition-colors"
             >
               <Eye className="h-3.5 w-3.5" />
               <span>Preview Report</span>
             </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300/35 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/30 transition-colors"
-              title="Sign out of the portal"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Logout</span>
-            </button>
+
+            {/* More Actions Dropdown */}
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen((prev) => !prev);
+                  setProfileMenuOpen(false);
+                }}
+                aria-expanded={moreMenuOpen}
+                aria-haspopup="menu"
+                data-testid="more-actions-button"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition-colors"
+              >
+                <MoreHorizontal className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">More Actions</span>
+                <ChevronDown className="h-3 w-3 opacity-80" />
+              </button>
+
+              {moreMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="more-actions-menu"
+                  className="absolute right-0 z-50 mt-1.5 w-52 rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      performCalculation('actions');
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    <Calculator className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Recalculate Analysis</span>
+                  </button>
+
+                  {isDemoMode && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        handleLoadSample();
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-slate-500" />
+                      <span>Load Sample Data</span>
+                    </button>
+                  )}
+
+                  <div className="my-1 border-t border-slate-100" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="more-clear-all-btn"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setConfirmClearOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Clear All</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* User Profile Dropdown */}
+            <div ref={profileMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen((prev) => !prev);
+                  setMoreMenuOpen(false);
+                }}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                data-testid="user-profile-button"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-left hover:bg-white/20 transition-colors"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+                <span className="hidden min-w-0 leading-tight sm:block">
+                  <span className="block max-w-[130px] truncate text-xs font-semibold text-white">
+                    {displayName || 'User'}
+                  </span>
+                  {displayRole && (
+                    <span className="block max-w-[130px] truncate text-[10px] font-medium text-[#DCE8F0]">
+                      {displayRole}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="user-profile-menu"
+                  className="absolute right-0 z-50 mt-1.5 w-56 rounded-lg border border-slate-200 bg-white py-1.5 text-slate-800 shadow-lg"
+                >
+                  <div className="border-b border-slate-100 px-3 py-2">
+                    <div className="truncate text-xs font-bold text-slate-900">
+                      {displayName || 'Authenticated User'}
+                    </div>
+                    {displayRole && (
+                      <div className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+                        {displayRole}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="profile-logout-btn"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="mt-1 flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Stepper / Navigation Bar */}
-        <div className="border-t border-white/10 bg-[#12283e]">
-          <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6">
+        <nav aria-label="Workflow steps" className="border-t border-white/10 bg-[#12283e]">
+          <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1.5 sm:px-6">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const enabled = isTabEnabled(tab.id);
@@ -374,7 +798,7 @@ export default function App() {
                       setActiveTab(tab.id);
                     }
                   }}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${active
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${active
                       ? 'bg-white text-[#17324D] shadow-xs'
                       : enabled
                         ? 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -382,7 +806,7 @@ export default function App() {
                     }`}
                 >
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${active
+                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${active
                         ? 'bg-[#17324D] text-white'
                         : 'bg-white/15 text-slate-200'
                       }`}
@@ -395,22 +819,87 @@ export default function App() {
               );
             })}
           </div>
-        </div>
+        </nav>
       </header>
+
+      {/* Clear All Confirmation Modal */}
+      {confirmClearOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-clear-title"
+          data-testid="clear-confirm-modal"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+            <h2 id="confirm-clear-title" className="text-sm font-bold text-slate-900">
+              Clear All Report Data?
+            </h2>
+            <p className="mt-1.5 text-xs text-slate-600">
+              This will clear all currently entered figures, observations, and action points on this screen. Unsaved changes will be lost.
+            </p>
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="clear-cancel-btn"
+                onClick={() => setConfirmClearOpen(false)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="clear-confirm-btn"
+                onClick={() => {
+                  setConfirmClearOpen(false);
+                  handleClearAll();
+                }}
+                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
+              >
+                Yes, Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        {apiFeedback && (
+          <div
+            role="status"
+            className={`no-print mb-3 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs font-medium ${
+              apiFeedback.type === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-800'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {apiFeedback.type === 'error' && (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+              )}
+              <span>{apiFeedback.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setApiFeedback(null)}
+              className="text-xs text-slate-500 underline hover:text-slate-800"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Status Banner */}
-        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
             {needsRecalc ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 font-semibold text-amber-800">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50/80 px-2.5 py-1 font-medium text-amber-800">
                 <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
                 Figures modified — click &quot;Calculate Analysis&quot; to refresh observations &amp; action points
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-800">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600">
                 {lastCalcMessage || 'Calculations and observations are up to date'}
               </span>
             )}
@@ -429,7 +918,14 @@ export default function App() {
           <StepConfig
             config={formData.config}
             onChange={updateConfig}
-            onNext={getNextAfterConfig}
+            onContinueToDataEntry={handleContinueToDataEntry}
+            reports={reports}
+            currentReportId={currentReportId}
+            previousReportId={previousReportId}
+            onSelectCurrentReport={handleSelectCurrentReport}
+            onSelectPreviousReport={handleSelectPreviousReport}
+            isLoadingReport={isLoadingReport}
+            selectionError={selectionError}
           />
         )}
 

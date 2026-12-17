@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  STATIC_CREDENTIALS,
-  validateLoginCredentials,
+  getAuthToken,
+  getSessionUser,
   getSessionAuthenticated,
-  setSessionAuthenticated,
+  setSessionAuth,
+  clearSessionAuth,
 } from '../auth.js';
 
-describe('Login authentication & session persistence', () => {
+describe('JWT session authentication storage', () => {
   beforeEach(() => {
     const store = {};
     globalThis.window = {
@@ -22,47 +23,24 @@ describe('Login authentication & session persistence', () => {
     };
   });
 
-  it('accepts exact static credentials', () => {
-    const res = validateLoginCredentials(
-      STATIC_CREDENTIALS.username,
-      STATIC_CREDENTIALS.password
-    );
-    expect(res.valid).toBe(true);
-    expect(res.formError).toBe('');
-    expect(res.fieldErrors).toEqual({});
-  });
-
-  it('rejects incorrect username or password (including case mismatch)', () => {
-    const wrongUser = validateLoginCredentials('iccc', STATIC_CREDENTIALS.password);
-    expect(wrongUser.valid).toBe(false);
-    expect(wrongUser.formError).toBe('Invalid username or password. Please try again.');
-
-    const wrongPass = validateLoginCredentials(STATIC_CREDENTIALS.username, 'wrong-pass');
-    expect(wrongPass.valid).toBe(false);
-    expect(wrongPass.formError).toBe('Invalid username or password. Please try again.');
-  });
-
-  it('validates empty fields cleanly', () => {
-    const bothEmpty = validateLoginCredentials('', '');
-    expect(bothEmpty.valid).toBe(false);
-    expect(bothEmpty.fieldErrors.username).toBe('Username is required.');
-    expect(bothEmpty.fieldErrors.password).toBe('Password is required.');
-
-    const userMissing = validateLoginCredentials('   ', STATIC_CREDENTIALS.password);
-    expect(userMissing.valid).toBe(false);
-    expect(userMissing.fieldErrors.username).toBe('Username is required.');
-    expect(userMissing.fieldErrors.password).toBeUndefined();
-
-    const passMissing = validateLoginCredentials(STATIC_CREDENTIALS.username, '');
-    expect(passMissing.valid).toBe(false);
-    expect(passMissing.fieldErrors.password).toBe('Password is required.');
-  });
-
-  it('persists and clears session authentication state via sessionStorage', () => {
+  it('starts unauthenticated when sessionStorage is empty', () => {
     expect(getSessionAuthenticated()).toBe(false);
-    setSessionAuthenticated(true);
+    expect(getAuthToken()).toBe('');
+    expect(getSessionUser()).toBeNull();
+  });
+
+  it('stores and retrieves JWT token and user profile in sessionStorage', () => {
+    setSessionAuth('jwt-token-123', { id: 'u1', full_name: 'Test User' });
     expect(getSessionAuthenticated()).toBe(true);
-    setSessionAuthenticated(false);
+    expect(getAuthToken()).toBe('jwt-token-123');
+    expect(getSessionUser()).toEqual({ id: 'u1', full_name: 'Test User' });
+  });
+
+  it('clears JWT token and user profile on logout', () => {
+    setSessionAuth('jwt-token-123', { id: 'u1' });
+    clearSessionAuth();
     expect(getSessionAuthenticated()).toBe(false);
+    expect(getAuthToken()).toBe('');
+    expect(getSessionUser()).toBeNull();
   });
 });

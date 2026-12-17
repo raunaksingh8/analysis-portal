@@ -1,73 +1,57 @@
 /**
- * Frontend-only access gate for internal prototype use.
- * Note: Static credentials in client-side JS are not secure authentication.
+ * Session-scoped JWT authentication storage for the ICCC Analysis Portal.
  */
-
-export const STATIC_CREDENTIALS = {
-  username: 'ICCC',
-  password: 'ICCC@123@456@789',
-};
 
 const SESSION_STORAGE_KEY = 'iccc_portal_session_auth';
+const TOKEN_STORAGE_KEY = 'iccc_portal_jwt';
+const USER_STORAGE_KEY = 'iccc_portal_user';
 
-/**
- * Validate login form inputs against exact static credentials.
- * Returns { valid: boolean, fieldErrors: { username?: string, password?: string }, formError?: string }.
- */
-export function validateLoginCredentials(username, password) {
-  const rawUsername = typeof username === 'string' ? username : '';
-  const rawPassword = typeof password === 'string' ? password : '';
-
-  const fieldErrors = {};
-  if (!rawUsername.trim()) {
-    fieldErrors.username = 'Username is required.';
+export function getAuthToken() {
+  try {
+    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
   }
-  if (!rawPassword) {
-    fieldErrors.password = 'Password is required.';
-  }
+}
 
-  if (fieldErrors.username || fieldErrors.password) {
-    return {
-      valid: false,
-      fieldErrors,
-      formError: '',
-    };
+export function getSessionUser() {
+  try {
+    const raw = window.sessionStorage.getItem(USER_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
   }
-
-  if (
-    rawUsername === STATIC_CREDENTIALS.username &&
-    rawPassword === STATIC_CREDENTIALS.password
-  ) {
-    return {
-      valid: true,
-      fieldErrors: {},
-      formError: '',
-    };
-  }
-
-  return {
-    valid: false,
-    fieldErrors: {},
-    formError: 'Invalid username or password. Please try again.',
-  };
 }
 
 export function getSessionAuthenticated() {
   try {
-    return window.sessionStorage.getItem(SESSION_STORAGE_KEY) === 'true';
+    return (
+      window.sessionStorage.getItem(SESSION_STORAGE_KEY) === 'true' &&
+      Boolean(getAuthToken())
+    );
   } catch {
     return false;
   }
 }
 
-export function setSessionAuthenticated(authenticated) {
+export function setSessionAuth(token, user = null) {
   try {
-    if (authenticated) {
+    if (token) {
       window.sessionStorage.setItem(SESSION_STORAGE_KEY, 'true');
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      if (user) {
+        window.sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+      }
     } else {
       window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(USER_STORAGE_KEY);
     }
   } catch {
     // Ignore storage errors in restricted environments
   }
+}
+
+export function clearSessionAuth() {
+  setSessionAuth(null, null);
 }
