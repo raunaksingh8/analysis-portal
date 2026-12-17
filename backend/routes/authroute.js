@@ -4,7 +4,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
 const pool = require("../config/db");
-const { authlimiter } = require("../middleware/rateLimiter");
+const { authlimiter } = require("../middleware/ratelimiter");
 
 const router = express.Router();
 

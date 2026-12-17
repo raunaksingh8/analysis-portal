@@ -7,11 +7,11 @@ require("dotenv").config();
 const pool = require("./config/db");
 
 // Middleware
-const { globallimiter } = require("./middleware/rateLimiter");
+const { globallimiter } = require("./middleware/ratelimiter");
 
 // Routes
 const authRoutes = require("./routes/authroute");
-const unionRoutes = require("./routes/getUnion");
+const unionRoutes = require("./routes/getunion");
 const cycleRoutes = require("./routes/getcycles");
 const datkpiRoutes = require("./routes/datkpi");
 const bmckpiRoutes = require("./routes/bmckpi");
