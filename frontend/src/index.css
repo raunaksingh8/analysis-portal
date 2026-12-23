@@ -98,7 +98,12 @@
   position: fixed;
   left: -99999px;
   top: 0;
+  width: 297mm;
   pointer-events: none;
+}
+
+.report-page-wrapper {
+  width: 297mm;
 }
 
 @page {

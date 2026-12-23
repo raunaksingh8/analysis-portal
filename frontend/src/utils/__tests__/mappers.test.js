@@ -7,6 +7,7 @@ import {
   buildBmcKpiPayload,
   buildDatUnionsPayload,
   buildBmcUnionsPayload,
+  validateSavePayloads,
 } from '../mappers.js';
 import { createBlankFormState } from '../../data/sampleData.js';
 
@@ -158,5 +159,63 @@ describe('Backend API <-> Frontend Mappers', () => {
         current_average_snf: 8.56,
       },
     ]);
+  });
+
+  it('validates union payloads by scope without silently dropping incomplete or unmatched rows', () => {
+    const unionMaster = [{ id: 'u-uuid-1', un_name: 'Vikramshila Bhagalpur' }];
+    const validDatRow = {
+      unionId: 'u-uuid-1',
+      name: 'Vikramshila Bhagalpur',
+      currProcurement: '100',
+      currFarmers: '50',
+      currFat: '5.5',
+      currSnf: '8.8',
+    };
+    const validBmcRow = {
+      unionId: 'u-uuid-1',
+      name: 'Vikramshila Bhagalpur',
+      currProcurement: '200',
+      currFat: '4.5',
+      currSnf: '8.5',
+    };
+
+    expect(
+      validateSavePayloads(
+        { config: { reportScope: 'BOTH' }, datUnions: [validDatRow], bmcUnions: [validBmcRow] },
+        unionMaster
+      )
+    ).toEqual({ valid: true, message: '' });
+
+    // Incomplete DAT row fails even if BMC scope is valid
+    const incompleteDat = validateSavePayloads(
+      {
+        config: { reportScope: 'DAT' },
+        datUnions: [{ ...validDatRow, currFarmers: '' }],
+        bmcUnions: [],
+      },
+      unionMaster
+    );
+    expect(incompleteDat.valid).toBe(false);
+    expect(incompleteDat.message).toContain('Current Farmers');
+
+    // BMC-only scope ignores empty DAT unions and validates BMC unions
+    expect(
+      validateSavePayloads(
+        { config: { reportScope: 'BMC' }, datUnions: [], bmcUnions: [validBmcRow] },
+        unionMaster
+      )
+    ).toEqual({ valid: true, message: '' });
+
+    // Unmatched union name fails with clear error
+    const unmatched = validateSavePayloads(
+      {
+        config: { reportScope: 'BMC' },
+        datUnions: [],
+        bmcUnions: [{ ...validBmcRow, unionId: '', name: 'Unknown Union' }],
+      },
+      unionMaster
+    );
+    expect(unmatched.valid).toBe(false);
+    expect(unmatched.message).toContain('Unknown Union');
   });
 });

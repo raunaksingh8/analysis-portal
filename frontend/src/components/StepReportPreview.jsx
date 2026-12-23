@@ -70,6 +70,8 @@ export function StepReportPreview({
           logging: false,
           width: el.offsetWidth,
           height: el.offsetHeight,
+          windowWidth: el.offsetWidth,
+          windowHeight: el.offsetHeight,
         });
         const imgData = canvas.toDataURL('image/png', 1.0);
         if (i > 0) {

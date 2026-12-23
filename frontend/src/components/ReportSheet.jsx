@@ -316,6 +316,34 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
     fontWeight: 700,
     borderLeft: '1px solid #25496d',
   };
+  const colWidths = isDat
+    ? [
+        '16.5%', // Union
+        '9.5%',  // Group
+        '7.8%',  // Proc Prev
+        '7.8%',  // Proc Curr
+        '7.8%',  // Proc Change
+        '6.8%',  // Proc Change %
+        '5.3%',  // Farmers Prev
+        '5.3%',  // Farmers Curr
+        '10.2%', // Farmers Change
+        '5.3%',  // Prev Fat
+        '5.3%',  // Prev SNF
+        '6.2%',  // Curr Fat
+        '6.2%',  // Curr SNF
+      ]
+    : [
+        '22%',  // Union
+        '11%',  // Group
+        '9.5%', // Proc Prev
+        '9.5%', // Proc Curr
+        '9.5%', // Proc Change
+        '8.5%', // Proc Change %
+        '6.8%', // Prev Fat
+        '6.8%', // Prev SNF
+        '8.2%', // Curr Fat
+        '8.2%', // Curr SNF
+      ];
   return (
     <table
       style={{
@@ -325,12 +353,16 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
         fontSize: density.tableFont,
       }}
     >
+      <colgroup>
+        {colWidths.map((w, idx) => (
+          <col key={idx} style={{ width: w }} />
+        ))}
+      </colgroup>
       <thead>
         <tr style={{ backgroundColor: '#17324D', color: '#FFFFFF', borderBottom: '1px solid #25496d', lineHeight: 1.25 }}>
           <th
             rowSpan={2}
             style={{
-              width: isDat ? '15%' : '21%',
               textAlign: 'left',
               padding: density.cellPad,
               fontWeight: 700,
@@ -342,7 +374,6 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
           <th
             rowSpan={2}
             style={{
-              width: isDat ? '7.5%' : '9.5%',
               textAlign: 'left',
               padding: density.cellPad,
               fontWeight: 700,
@@ -368,21 +399,21 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
           </th>
         </tr>
         <tr style={{ backgroundColor: '#1C3D5E', color: '#DCE8F0', fontSize: '90%' }}>
-          <th style={{ width: isDat ? '8%' : '10%', textAlign: 'right', ...thStyle }}>Previous</th>
-          <th style={{ width: isDat ? '8%' : '10%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Current</th>
-          <th style={{ width: isDat ? '8%' : '10%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change</th>
-          <th style={{ width: isDat ? '7.5%' : '9.5%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change %</th>
+          <th style={{ textAlign: 'right', ...thStyle }}>Previous</th>
+          <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Current</th>
+          <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change</th>
+          <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change %</th>
           {isDat && (
             <>
-              <th style={{ width: '5.5%', textAlign: 'right', ...thStyle }}>Prev</th>
-              <th style={{ width: '5.5%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Curr</th>
-              <th style={{ width: '10.5%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change</th>
+              <th style={{ textAlign: 'right', ...thStyle }}>Prev</th>
+              <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Curr</th>
+              <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>Change</th>
             </>
           )}
-          <th style={{ width: isDat ? '5.5%' : '7%', textAlign: 'right', ...thStyle }}>Fat %</th>
-          <th style={{ width: isDat ? '5.5%' : '7%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>SNF %</th>
-          <th style={{ width: isDat ? '6.8%' : '8%', textAlign: 'right', ...thStyle }}>Fat %</th>
-          <th style={{ width: isDat ? '6.7%' : '8%', textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>SNF %</th>
+          <th style={{ textAlign: 'right', ...thStyle }}>Fat %</th>
+          <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>SNF %</th>
+          <th style={{ textAlign: 'right', ...thStyle }}>Fat %</th>
+          <th style={{ textAlign: 'right', padding: density.cellPad, fontWeight: 700 }}>SNF %</th>
         </tr>
       </thead>
       <tbody>
@@ -423,7 +454,8 @@ function UnionMovementTable({ unionsRanked, unit, density }) {
                     fontWeight: 600,
                     color: '#17324D',
                     borderBottom: '1px solid #E2E8F0',
-                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
+                    wordBreak: 'normal',
                     lineHeight: 1.15,
                   }}
                 >

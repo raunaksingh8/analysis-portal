@@ -43,6 +43,7 @@ import {
   buildDatUnionsPayload,
   buildBmcKpiPayload,
   buildBmcUnionsPayload,
+  validateSavePayloads,
 } from './utils/mappers.js';
 import {
   isCycleLater,
@@ -328,7 +329,11 @@ export default function App() {
     setUserActionPoints((prev) => mergeActionPoints(prev, flat, []));
   };
 
-  const handlePreviewClick = () => {
+  const handlePreviewClick = async () => {
+    if (isSavingReport) return;
+    const saved = await handleSaveReport();
+    if (!saved) return;
+
     if (needsRecalc) {
       performCalculation('preview');
     } else {
@@ -479,12 +484,23 @@ export default function App() {
   }, [isAuthenticated]);
 
   const handleSaveReport = async () => {
+    if (isSavingReport) return false;
+
     if (!currentReportId) {
       setApiFeedback({
         type: 'error',
         text: 'Please select a Current Cycle Report in Report Configuration before saving.',
       });
-      return;
+      return false;
+    }
+
+    const unionValidation = validateSavePayloads(formData, unionMaster);
+    if (!unionValidation.valid) {
+      setApiFeedback({
+        type: 'error',
+        text: unionValidation.message,
+      });
+      return false;
     }
 
     setIsSavingReport(true);
@@ -497,9 +513,7 @@ export default function App() {
         await saveDatKpi(currentReportId, datKpiPayload);
 
         const datUnionsPayload = buildDatUnionsPayload(formData.datUnions, unionMaster);
-        if (datUnionsPayload.length > 0) {
-          await saveDatUnions(currentReportId, datUnionsPayload);
-        }
+        await saveDatUnions(currentReportId, datUnionsPayload);
       }
 
       if (activeScope !== 'DAT') {
@@ -507,9 +521,7 @@ export default function App() {
         await saveBmcKpi(currentReportId, bmcKpiPayload);
 
         const bmcUnionsPayload = buildBmcUnionsPayload(formData.bmcUnions, unionMaster);
-        if (bmcUnionsPayload.length > 0) {
-          await saveBmcUnions(currentReportId, bmcUnionsPayload);
-        }
+        await saveBmcUnions(currentReportId, bmcUnionsPayload);
       }
 
       performCalculation(null);
@@ -517,8 +529,10 @@ export default function App() {
         type: 'success',
         text: 'Report data saved to PostgreSQL successfully.',
       });
+      return true;
     } catch (err) {
       handleApiError(err);
+      return false;
     } finally {
       setIsSavingReport(false);
     }
@@ -638,10 +652,20 @@ export default function App() {
             <button
               type="button"
               onClick={handlePreviewClick}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#17324D] shadow-xs hover:bg-[#EAF1F5] transition-colors"
+              disabled={isSavingReport || isLoadingReport}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#17324D] shadow-xs hover:bg-[#EAF1F5] disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
             >
-              <Eye className="h-3.5 w-3.5" />
-              <span>Preview Report</span>
+              {isSavingReport ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Preview Report</span>
+                </>
+              )}
             </button>
 
             {/* More Actions Dropdown */}
@@ -790,10 +814,12 @@ export default function App() {
                 <button
                   key={tab.id}
                   type="button"
-                  disabled={!enabled}
+                  disabled={!enabled || (tab.id === 'preview' && isSavingReport)}
                   onClick={() => {
-                    if (tab.id === 'preview' && needsRecalc) {
-                      performCalculation('preview');
+                    if (tab.id === 'preview') {
+                      if (activeTab !== 'preview') {
+                        handlePreviewClick();
+                      }
                     } else {
                       setActiveTab(tab.id);
                     }
@@ -981,6 +1007,7 @@ export default function App() {
             onAddActionPoint={handleAddActionPoint}
             onRestoreRemoved={handleRestoreRemoved}
             onPreviewReport={handlePreviewClick}
+            isSavingReport={isSavingReport}
           />
         )}
 

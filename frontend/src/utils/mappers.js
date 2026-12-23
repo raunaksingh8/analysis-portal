@@ -207,3 +207,54 @@ export function buildBmcUnionsPayload(bmcUnions = [], unionMaster = []) {
         u.current_average_snf !== null
     );
 }
+
+/**
+ * Validate union payloads for the active report scope before sending PUT requests,
+ * so incomplete or unmatched union rows are never silently dropped.
+ */
+export function validateSavePayloads(formData, unionMaster = []) {
+  const scope = formData?.config?.reportScope || 'BOTH';
+  const idByName = new Map(
+    unionMaster.map((u) => [String(u.un_name || '').trim().toLowerCase(), u.id])
+  );
+
+  const validateUnionList = (rows = [], isDat = false) => {
+    const label = isDat ? 'DAT' : 'BMC';
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return `${label} union-wise data is required before saving.`;
+    }
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const u = rows[i];
+      const unionName = String(u?.name || '').trim() || `Row ${i + 1}`;
+      const unionId = u?.unionId || idByName.get(String(u?.name || '').trim().toLowerCase());
+      if (!unionId) {
+        return `${label} union "${unionName}" is not matched to a valid union in Union Master.`;
+      }
+
+      const missing = [];
+      if (toApiNumber(u.currProcurement) === null) missing.push('Current Procurement');
+      if (isDat && toApiNumber(u.currFarmers) === null) missing.push('Current Farmers');
+      if (toApiNumber(u.currFat) === null) missing.push('Current Fat %');
+      if (toApiNumber(u.currSnf) === null) missing.push('Current SNF %');
+
+      if (missing.length > 0) {
+        return `Incomplete ${label} union data for "${unionName}": missing ${missing.join(', ')}.`;
+      }
+    }
+
+    return '';
+  };
+
+  if (scope !== 'BMC') {
+    const datError = validateUnionList(formData?.datUnions, true);
+    if (datError) return { valid: false, message: datError };
+  }
+
+  if (scope !== 'DAT') {
+    const bmcError = validateUnionList(formData?.bmcUnions, false);
+    if (bmcError) return { valid: false, message: bmcError };
+  }
+
+  return { valid: true, message: '' };
+}

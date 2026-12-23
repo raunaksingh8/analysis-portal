@@ -218,6 +218,7 @@ export function StepActionPoints({
   onAddActionPoint,
   onRestoreRemoved,
   onPreviewReport,
+  isSavingReport = false,
 }) {
   const [showThresholds, setShowThresholds] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -587,10 +588,11 @@ export function StepActionPoints({
         <button
           type="button"
           onClick={onPreviewReport}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#17324D] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1e4266] transition-colors"
+          disabled={isSavingReport}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#17324D] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1e4266] disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
         >
           <Eye className="h-4 w-4" />
-          <span>Preview Two-Page Report</span>
+          <span>{isSavingReport ? 'Saving & Opening Preview...' : 'Preview Two-Page Report'}</span>
         </button>
       </div>
     </div>
