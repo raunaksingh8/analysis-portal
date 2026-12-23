@@ -22,6 +22,9 @@ const reportRoutes = require("./routes/reports");
 // Initialize Express
 const app = express();
 
+// Trust first reverse proxy (Render) for accurate client IP rate limiting
+app.set("trust proxy", 1);
+
 // CORS and Body Parser
 app.use(cors());
 app.use(express.json());

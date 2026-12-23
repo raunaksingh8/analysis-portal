@@ -11,8 +11,7 @@ const router = express.Router();
 // POST: User Login
 router.post("/login", authlimiter, async (req, res) => {
 
-    // Debug: Check incoming request body
-    console.log("Login Request Body:", req.body);
+    console.log("Login attempt received");
 
     const { phone_number, password } = req.body || {};
 
@@ -52,6 +51,7 @@ router.post("/login", authlimiter, async (req, res) => {
 
         // Check whether user exists
         if (result.rows.length === 0) {
+            console.warn("Login failed: user not found");
             return res.status(401).json({
                 success: false,
                 message: "Invalid phone number or password"
@@ -62,6 +62,7 @@ router.post("/login", authlimiter, async (req, res) => {
 
         // Check account status
         if (!user.is_active) {
+            console.warn("Login failed: inactive account for user:", user.id);
             return res.status(403).json({
                 success: false,
                 message: "Your account is inactive. Contact administrator."
@@ -75,6 +76,7 @@ router.post("/login", authlimiter, async (req, res) => {
         );
 
         if (!isMatch) {
+            console.warn("Login failed: invalid credentials for user:", user.id);
             return res.status(401).json({
                 success: false,
                 message: "Invalid phone number or password"
@@ -93,6 +95,8 @@ router.post("/login", authlimiter, async (req, res) => {
             }
         );
 
+        console.log("Login succeeded for user:", user.id);
+
         // Send successful login response
         return res.status(200).json({
             success: true,
@@ -108,7 +112,7 @@ router.post("/login", authlimiter, async (req, res) => {
 
     } catch (error) {
 
-        console.error("Login API Error:", error);
+        console.error("Login API Error:", error.message);
 
         return res.status(500).json({
             success: false,
