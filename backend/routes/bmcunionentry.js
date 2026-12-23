@@ -9,6 +9,8 @@ const authMiddleware = require("../middleware/auth");
 router.get("/api/bmcuniondata/:report_id", authMiddleware, async (req, res) => {
     try {
         const { report_id } = req.params;
+        console.log("BMC union data report_id:", report_id);
+
 
         const result = await pool.query(
             `SELECT
@@ -27,8 +29,10 @@ router.get("/api/bmcuniondata/:report_id", authMiddleware, async (req, res) => {
              ORDER BY um.un_no`,
             [report_id]
         );
+        console.log("BMC Union Data rows:", result.rows);
 
         if (result.rows.length === 0) {
+            console.warn("GET BMC union data: No Data found for report_id:", report_id);
             return res.status(404).json({
                 status: false,
                 message: "No Data found"
@@ -60,7 +64,13 @@ router.put("/api/bmcuniondata/:report_id", authMiddleware, async (req, res) => {
         const { report_id } = req.params;
         const { unions } = req.body || {};
 
+        console.log("--- PUT API BMC Union Data ---");
+        console.log("Report ID:", report_id);
+        console.log("Received Request Body:", req.body);
+        console.log("Requested By User:", req.user?.phone_number || req.user?.id);
+
         if (!Array.isArray(unions) || unions.length === 0) {
+            console.warn("PUT BMC union data validation failed: Union data is required for report_id:", report_id);
             return res.status(400).json({
                 status: false,
                 message: "Union data is required"
@@ -93,8 +103,10 @@ router.put("/api/bmcuniondata/:report_id", authMiddleware, async (req, res) => {
 
         await client.query("BEGIN");
 
+        const savedRows = [];
+
         for (const union of unions) {
-            await client.query(
+            const result = await client.query(
                 `INSERT INTO iccc.bmc_union_wise_data (
                     report_id,
                     union_id,
@@ -112,7 +124,9 @@ router.put("/api/bmcuniondata/:report_id", authMiddleware, async (req, res) => {
                     current_average_fat = EXCLUDED.current_average_fat,
                     current_average_snf = EXCLUDED.current_average_snf,
                     updated_by = EXCLUDED.updated_by,
-                    updated_at = NOW()`,
+                    updated_at = NOW()
+
+                RETURNING *`,
                 [
                     report_id,
                     union.union_id,
@@ -122,13 +136,21 @@ router.put("/api/bmcuniondata/:report_id", authMiddleware, async (req, res) => {
                     req.user.id
                 ]
             );
+
+            savedRows.push(result.rows[0]);
         }
 
         await client.query("COMMIT");
 
+        console.log("-- BMC Union Saved Data --");
+        console.log("Total Unions Saved:", savedRows.length);
+        console.log("Saved/Updated Database Rows:", savedRows);
+        console.log("Saved/Updated By User:", req.user?.phone_number || req.user?.id);
+
         return res.status(200).json({
             status: true,
-            message: "BMC union data saved successfully"
+            message: "BMC union data saved successfully",
+            data: savedRows
         });
 
     } catch (err) {

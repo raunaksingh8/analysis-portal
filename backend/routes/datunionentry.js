@@ -9,6 +9,8 @@ const authMiddleware = require("../middleware/auth");
 router.get("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
     try {
         const { report_id } = req.params;
+        console.log("DAT union data report_id:", report_id);
+
 
         const result = await pool.query(
             `SELECT
@@ -28,8 +30,10 @@ router.get("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
              ORDER BY um.un_no`,
             [report_id]
         );
+        console.log("DAT Union Data rows:", result.rows);
 
         if (result.rows.length === 0) {
+            console.warn("GET DAT union data: No Data found for report_id:", report_id);
             return res.status(404).json({
                 status: false,
                 message: "No Data found"
@@ -61,7 +65,13 @@ router.put("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
         const { report_id } = req.params;
         const { unions } = req.body || {};
 
+        console.log("--- PUT API DAT Union Data ---");
+        console.log("Report ID:", report_id);
+        console.log("Received Request Body:", req.body);
+        console.log("Requested By User:", req.user?.phone_number || req.user?.id);
+
         if (!Array.isArray(unions) || unions.length === 0) {
+            console.warn("PUT DAT union data validation failed: Union data is required for report_id:", report_id);
             return res.status(400).json({
                 status: false,
                 message: "Union data is required"
@@ -83,6 +93,7 @@ router.put("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
                     union[field] === null ||
                     union[field] === ""
                 ) {
+                    console.warn(`PUT DAT union data validation failed: Missing field ${field} for report_id:`, report_id);
                     return res.status(400).json({
                         status: false,
                         message: `Missing field: ${field}`
@@ -94,9 +105,10 @@ router.put("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
         client = await pool.connect();
 
         await client.query("BEGIN");
+        const savedRows = [];
 
         for (const union of unions) {
-            await client.query(
+            const upsertResult = await client.query(
                 `INSERT INTO iccc.dat_union_wise_data (
                     report_id,
                     union_id,
@@ -116,7 +128,8 @@ router.put("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
                     current_average_fat = EXCLUDED.current_average_fat,
                     current_average_snf = EXCLUDED.current_average_snf,
                     updated_by = EXCLUDED.updated_by,
-                    updated_at = NOW()`,
+                    updated_at = NOW()
+                RETURNING *`,
                 [
                     report_id,
                     union.union_id,
@@ -127,9 +140,18 @@ router.put("/api/datuniondata/:report_id", authMiddleware, async (req, res) => {
                     req.user.id
                 ]
             );
+            if (upsertResult.rows[0]) {
+                savedRows.push(upsertResult.rows[0]);
+            }
         }
 
         await client.query("COMMIT");
+
+        console.log("-- DAT Union Saved Data --");
+        console.log("Total Unions Saved:", savedRows.length);
+        console.log("Saved/Updated Database Rows:", savedRows);
+        console.log("Saved/Updated By User:", req.user?.phone_number || req.user?.id);
+
 
         return res.status(200).json({
             status: true,

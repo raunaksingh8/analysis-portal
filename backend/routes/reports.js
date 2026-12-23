@@ -7,6 +7,7 @@ const authMiddleware = require("../middleware/auth");
 // GET all analysis reports with their reporting cycle dates
 router.get("/api/reports", authMiddleware, async (req, res) => {
     try {
+        console.log("GET /api/reports requested by user:", req.user?.phone_number || req.user?.id);
         const result = await pool.query(
             `SELECT
                 ar.id AS report_id,
@@ -18,8 +19,10 @@ router.get("/api/reports", authMiddleware, async (req, res) => {
                 ON rc.id = ar.reporting_cycle_id
              ORDER BY rc.start_date DESC`
         );
+        console.log("GET /api/reports rows:", result.rows);
 
         if (result.rows.length === 0) {
+            console.warn("GET /api/reports: No reports found");
             return res.status(404).json({
                 status: false,
                 message: "No reports found"

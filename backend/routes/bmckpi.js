@@ -9,6 +9,7 @@ const authMiddleware = require("../middleware/auth");
 router.get("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => {
     try {
         const { report_id } = req.params;
+        console.log("GET BMC KPI report_id:", report_id);
 
         const result = await pool.query(
             `SELECT
@@ -21,8 +22,10 @@ router.get("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => 
              WHERE report_id = $1`,
             [report_id]
         );
+        console.log("GET BMC KPI rows:", result.rows);
 
         if (result.rows.length === 0) {
+            console.warn("GET BMC KPI: No Data found for report_id:", report_id);
             return res.status(404).json({
                 status: false,
                 message: "No Data found"
@@ -34,6 +37,7 @@ router.get("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => 
             message: "Data fetched successfully",
             data: result.rows[0]
         });
+
 
     } catch (err) {
         console.error("GET BMC KPI Summary API issue:", err.message);
@@ -50,6 +54,12 @@ router.get("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => 
 router.put("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => {
     try {
         const { report_id } = req.params;
+        console.log("GET BMC KPI report_id:", report_id);
+
+        console.log("---PUT API BMC KPI Summary---");
+        console.log("Report ID:", report_id);
+        console.log("Received request body : ", req.body);
+        console.log("Requested by User", req.user?.phone_number || req.user?.id);
 
         const {
             current_active_dcs,
@@ -68,6 +78,7 @@ router.put("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => 
         ];
 
         if (fields.some(value => value === undefined || value === null || value === "")) {
+            console.warn("PUT BMC KPI validation failed: All fields are required for report_id:", report_id);
             return res.status(400).json({
                 status: false,
                 message: "All fields are required"
@@ -104,6 +115,10 @@ router.put("/api/bmckpisummary/:report_id", authMiddleware, async (req, res) => 
                 req.user.id
             ]
         );
+
+        console.log("--BMC KPI Saved data--");
+        console.log("Saved/updated database rows", result.rows[0]);
+        console.log("Saved/Updated by User", req.user?.phone_number || req.user?.id);
 
         return res.status(200).json({
             status: true,

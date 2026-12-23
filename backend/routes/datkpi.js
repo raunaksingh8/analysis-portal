@@ -26,11 +26,14 @@ router.get("/api/datkpisummary/:report_id", authMiddleware, async (req, res) => 
         console.log("GET DAT KPI rows:", result.rows);
 
         if (result.rows.length === 0) {
+            console.warn("GET DAT KPI: No Data found for report_id:", report_id);
             return res.status(404).json({
                 status: false,
                 message: "No Data found"
             });
         }
+
+        console.log("PUT DAT KPI saved row:", result.rows[0]);
 
         return res.status(200).json({
             status: true,
@@ -53,6 +56,13 @@ router.get("/api/datkpisummary/:report_id", authMiddleware, async (req, res) => 
 router.put("/api/datkpisummary/:report_id", authMiddleware, async (req, res) => {
     try {
         const { report_id } = req.params;
+        console.log("PUT DAT KPI report_id:", report_id);
+        console.log("PUT DAT KPI user:", req.user?.phone_number || req.user?.id);
+        console.log("PUT DAT KPI body:", req.body);
+
+        console.log("---PUT API DAT KPI Summary---");
+        console.log("Received request body : ", req.body);
+        console.log("Requested by User", req.user.phone_number);
 
         const {
             current_active_dcs,
@@ -74,6 +84,7 @@ router.put("/api/datkpisummary/:report_id", authMiddleware, async (req, res) => 
 
         // Validate all fields (zero is allowed)
         if (fields.some(value => value === undefined || value === null || value === "")) {
+            console.warn("PUT DAT KPI validation failed: All fields are required for report_id:", report_id);
             return res.status(400).json({
                 status: false,
                 message: "All fields are required"
@@ -117,6 +128,12 @@ router.put("/api/datkpisummary/:report_id", authMiddleware, async (req, res) => 
                 req.user.id
             ]
         );
+
+        console.log("--DAT KPI Saved data--");
+        console.log("Saved/updated database rows", result.rows[0]);
+        console.log("Saved/Updated by User", req.user.phone_number);
+
+        console.log("PUT DAT KPI saved row:", result.rows[0]);
 
         return res.status(200).json({
             status: true,
